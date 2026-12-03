@@ -661,9 +661,20 @@ rootFreq = 60  # in Hz
 fs = 44100
 duration_per_frame = 1/rootFreq
 frame_length_samples = round(duration_per_frame*fs)
-total_samples = N*frame_length_samples
+# the synthesis loops below fill the N-1 intervals between the N time samples, so the
+# track is (N-1) frames long; sizing it for N frames left a silent final frame and an
+# abrupt cut (a click) where the sound stopped
+total_samples = (N-1)*frame_length_samples
 total_duration = total_samples/fs
 t_audio = np.arange(total_samples)/fs
+
+def fade_edges(signal, fs, seconds=0.03):
+    """Raised-cosine fade in and out so the track starts and ends without a click."""
+    n = min(int(seconds*fs), len(signal)//2)
+    ramp = 0.5 - 0.5*np.cos(np.pi*np.arange(n)/n)
+    signal[:n] *= ramp[:, None]
+    signal[-n:] *= ramp[::-1][:, None]
+    return signal
 
 L_, R_ = np.meshgrid(np.arange(1,BSound+1), np.arange(1,BSound+1), indexing='ij')
 mask = L_ <= R_
@@ -732,6 +743,7 @@ if maxAudio > 0:
     audio_signal_Ham = 0.9 * audio_signal_Ham / maxAudio
 
 # Write to a WAV file
+audio_signal_Ham = fade_edges(audio_signal_Ham, fs)
 sf.write(audio_filename, audio_signal_Ham, fs)
 
 #%% Hamiltonian Video
@@ -894,6 +906,7 @@ if maxAudio > 0:
     audio_signal_SSE = 0.9 * audio_signal_SSE / maxAudio
 
 # Write to a WAV file
+audio_signal_SSE = fade_edges(audio_signal_SSE, fs)
 sf.write(audio_filename, audio_signal_SSE, fs)
 
 #%% SSE Video
@@ -1060,6 +1073,7 @@ if maxAudio > 0:
     audio_signal_Lind = 0.9 * audio_signal_Lind / maxAudio
 
 # Write to a WAV file
+audio_signal_Lind = fade_edges(audio_signal_Lind, fs)
 sf.write(audio_filename, audio_signal_Lind, fs)
 
 #%% Lind Video
